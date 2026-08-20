@@ -1,0 +1,13 @@
+image:
+  repository: naive-gateway
+  tag: local
+  pullPolicy: IfNotPresent
+
+service:
+  port: 8000
+
+policy:
+  agentId: support-copilot-prod
+  spendCapUsd: "1.00"
+  primaryModel: anthropic.claude-3-5-sonnet
+  fallbackModel: amazon.nova-lite

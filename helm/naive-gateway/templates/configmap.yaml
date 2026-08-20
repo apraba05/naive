@@ -1,0 +1,10 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-policy
+data:
+  agent-policy.yaml: |
+    agent_id: {{ .Values.policy.agentId }}
+    spend_cap_usd: {{ .Values.policy.spendCapUsd }}
+    primary_model: {{ .Values.policy.primaryModel }}
+    fallback_model: {{ .Values.policy.fallbackModel }}

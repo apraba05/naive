@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Naïve Control Plane</title>
+  <style>
+    :root{--bg:#07100e;--panel:#0d1916;--line:#20322d;--ink:#edf7f2;--muted:#88a098;--green:#53f0a7;--amber:#ffbd59;--red:#ff6b73;--blue:#62b8ff}
+    *{box-sizing:border-box} html,body{max-width:100%;overflow-x:hidden} body{margin:0;background:radial-gradient(circle at 55% -10%,#17372c 0,transparent 36%),var(--bg);color:var(--ink);font:14px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace}
+    header{height:70px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 30px;background:#07100ed9;backdrop-filter:blur(12px);position:sticky;top:0;z-index:5}
+    .brand{display:flex;align-items:center;gap:14px}.logo{width:34px;height:34px;border:1px solid var(--green);border-radius:8px;display:grid;place-items:center;color:var(--green);font-size:19px}.brand b{font:600 17px system-ui}.brand small{display:block;color:var(--muted);font-size:10px;letter-spacing:.1em;text-transform:uppercase;margin-top:2px}
+    .live{display:flex;align-items:center;gap:8px;color:var(--green);font-size:11px;border:1px solid #24553f;background:#0b241a;padding:7px 11px;border-radius:20px}.dot{width:7px;height:7px;border-radius:50%;background:var(--green);box-shadow:0 0 10px var(--green);animation:pulse 1.7s infinite}
+    main{max-width:1420px;margin:auto;padding:24px 30px 40px}.topline{display:flex;justify-content:space-between;align-items:end;margin-bottom:19px}.topline h1{font:600 24px system-ui;margin:0 0 4px}.topline p{margin:0;color:var(--muted)}.agent{color:var(--green);background:#0a2118;border:1px solid #234b39;border-radius:5px;padding:6px 9px;font-size:11px}
+    .grid{display:grid;grid-template-columns:minmax(650px,1.65fr) minmax(330px,.75fr);gap:16px}.panel{border:1px solid var(--line);background:linear-gradient(145deg,#0e1c18,#0a1512);border-radius:10px;overflow:hidden;box-shadow:0 14px 36px #0003}.panel-head{height:48px;display:flex;align-items:center;justify-content:space-between;padding:0 17px;border-bottom:1px solid var(--line)}.panel-head h2{font:600 12px system-ui;margin:0;letter-spacing:.09em;text-transform:uppercase}.tag{font-size:10px;color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:3px 6px}
+    .flow{padding:28px 24px 22px;min-height:322px}.nodes{display:grid;grid-template-columns:1fr 65px 1.15fr 65px 1fr;align-items:center}.node{height:106px;border:1px solid #2d443d;border-radius:8px;padding:15px;background:#101f1b;position:relative;transition:.25s}.node.active{border-color:var(--green);box-shadow:0 0 0 1px #53f0a733,0 0 30px #53f0a712}.node.failed{border-color:var(--red);background:#261417}.node .icon{font-size:18px;margin-bottom:12px}.node strong{display:block;font:600 13px system-ui}.node small{display:block;color:var(--muted);font-size:10px;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.node-state{position:absolute;right:10px;top:10px;width:7px;height:7px;border-radius:50%;background:var(--green)}.failed .node-state{background:var(--red);box-shadow:0 0 8px var(--red)}
+    .gateway{height:132px;border-color:#306f52}.connector{height:1px;background:#345249;position:relative}.packet{display:none;position:absolute;width:9px;height:9px;border-radius:50%;background:var(--green);box-shadow:0 0 12px var(--green);top:-4px;animation:travel .75s infinite linear}.running .packet{display:block}
+    .models{display:grid;gap:9px}.model{height:62px}.model.fallback.active{border-color:var(--amber);box-shadow:0 0 24px #ffbd5914}.fallback .node-state{background:var(--amber)}
+    .queue-label{display:flex;justify-content:space-between;color:var(--muted);font-size:10px;margin-top:26px}.queue{display:flex;gap:6px;margin-top:7px;height:13px}.slot{width:36px;border:1px solid #2c453d;border-radius:3px;background:#0a1311}.slot.on{background:var(--green);border-color:var(--green);box-shadow:0 0 11px #53f0a744}.route-note{text-align:center;color:var(--muted);font-size:10px;margin-top:13px}.route-note b{color:var(--green)}
+    .stats{display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid var(--line)}.stat{padding:15px 17px;border-right:1px solid var(--line)}.stat:last-child{border:0}.stat small{display:block;color:var(--muted);font-size:9px;text-transform:uppercase;letter-spacing:.08em}.stat b{display:block;font:600 21px system-ui;margin-top:5px}.stat b.green{color:var(--green)}.stat b.amber{color:var(--amber)}
+    .policy-body{padding:17px}.yaml{background:#07110e;border:1px solid #1c302a;border-radius:7px;padding:14px;font-size:11px;line-height:1.8;color:#b5c9c2}.yaml .key{color:#8ac7ff}.yaml .val{color:#a9f1ca}.spend{margin-top:18px}.spend-row{display:flex;justify-content:space-between;align-items:end}.spend-row b{font:600 25px system-ui}.spend-row span{color:var(--muted);font-size:11px}.bar{height:8px;border-radius:6px;background:#1b2c27;margin-top:9px;overflow:hidden}.fill{height:100%;width:0;background:linear-gradient(90deg,var(--green),#e3e956);transition:.35s}.fill.danger{background:var(--red)}.spend-foot{display:flex;justify-content:space-between;color:var(--muted);font-size:9px;margin-top:6px}
+    .controls{padding:17px;border-top:1px solid var(--line)}button{font:600 11px ui-monospace,monospace;border:1px solid #315b49;background:#12271f;color:var(--ink);border-radius:6px;padding:10px 12px;cursor:pointer;transition:.15s}button:hover{transform:translateY(-1px);border-color:var(--green)}button.primary{width:100%;background:var(--green);color:#062016;border-color:var(--green);font-size:12px}button.danger{color:#ff9198;border-color:#71383d;background:#261518}.button-row{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}.control-row{margin-top:17px}.control-row label{display:flex;justify-content:space-between;color:var(--muted);font-size:10px;margin-bottom:8px}input[type=range]{width:100%;accent-color:var(--green)}
+    .audit{grid-column:1/-1}.audit-wrap{max-height:270px;overflow:auto}.audit table{width:100%;border-collapse:collapse;font-size:11px}.audit th{text-align:left;color:var(--muted);font-weight:400;padding:10px 14px;border-bottom:1px solid var(--line);position:sticky;top:0;background:#0c1915}.audit td{padding:10px 14px;border-bottom:1px solid #182923}.pill{padding:3px 7px;border-radius:10px;font-size:9px}.pill.primary{color:var(--green);background:#123326}.pill.fallback{color:var(--amber);background:#342915}.pill.blocked{color:var(--red);background:#381a1d}.money{color:var(--green)}.denied{color:var(--red)}.new-row{animation:flash 1.2s}
+    .toast{position:fixed;right:25px;bottom:25px;background:#16271f;border:1px solid #355749;padding:12px 16px;border-radius:7px;font-size:11px;transform:translateY(80px);opacity:0;transition:.25s;z-index:10}.toast.show{transform:none;opacity:1}.toast.bad{border-color:var(--red);color:#ffabb0}
+    @keyframes pulse{50%{opacity:.35}}@keyframes travel{from{left:0}to{left:calc(100% - 9px)}}@keyframes flash{from{background:#1e4b38}to{background:transparent}}
+    @media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}.panel,.node,.models{min-width:0}.nodes{grid-template-columns:minmax(0,1fr) 20px minmax(0,1fr) 20px minmax(0,1fr)}.flow{padding:20px 10px}.node{padding:9px 7px}.node strong{font-size:11px}.stats{grid-template-columns:1fr 1fr}.stat:nth-child(2){border-right:0}.topline{align-items:start;gap:12px}.agent{display:none}main{padding:18px 10px}header{padding:0 12px}.brand{gap:9px}.brand b{font-size:14px}.brand small{font-size:8px}.live{font-size:9px;padding:6px 8px;white-space:nowrap}.audit-wrap{overflow:auto}}
+    @media(max-width:520px){header{height:auto;min-height:64px;gap:8px}.logo{width:29px;height:29px}.brand small{display:none}.live{max-width:112px;white-space:normal}.topline h1{font-size:21px}.topline p{font-size:12px}.nodes{grid-template-columns:minmax(0,1fr) 12px minmax(0,1fr) 12px minmax(0,1fr)}.node{height:100px}.gateway{height:120px}.model{height:58px}.node .icon{margin-bottom:8px}.node small{font-size:8px}.queue .slot{min-width:0;flex:1}.audit table{min-width:780px}}
+  </style>
+</head>
+<body>
+<header>
+  <div class="brand"><div class="logo">N</div><div><b>Naïve Control Plane</b><small>Agent infrastructure · local simulator</small></div></div>
+  <div class="live"><span class="dot"></span> POLICY ENFORCEMENT LIVE</div>
+</header>
+<main>
+  <div class="topline">
+    <div><h1>Model Gateway</h1><p>Every inference is governed, metered, routed, and audited.</p></div>
+    <div class="agent">agent_id: <span id="agentTop">—</span></div>
+  </div>
+  <div class="grid">
+    <section class="panel">
+      <div class="panel-head"><h2>Live request topology</h2><span class="tag" id="flowStatus">IDLE</span></div>
+      <div class="flow" id="flow">
+        <div class="nodes">
+          <div class="node" id="agentNode"><span class="node-state"></span><div class="icon">◈</div><strong>Support Agent</strong><small>customer-response task</small></div>
+          <div class="connector"><i class="packet"></i></div>
+          <div class="node gateway" id="gatewayNode"><span class="node-state"></span><div class="icon">⌁</div><strong>Policy Gateway</strong><small>authorize → meter → route</small></div>
+          <div class="connector"><i class="packet"></i></div>
+          <div class="models">
+            <div class="node model" id="primaryNode"><span class="node-state"></span><strong>Claude 3.5 Sonnet</strong><small>PRIMARY · BEDROCK STUB</small></div>
+            <div class="node model fallback" id="fallbackNode"><span class="node-state"></span><strong>Amazon Nova Lite</strong><small>FALLBACK · STANDBY</small></div>
+          </div>
+        </div>
+        <div class="queue-label"><span>GATEWAY QUEUE</span><span id="queueText">0 requests in flight</span></div>
+        <div class="queue" id="queue"></div>
+        <div class="route-note" id="routeNote">Routing policy: <b>primary preferred</b> · automatic failover enabled</div>
+      </div>
+      <div class="stats">
+        <div class="stat"><small>Allowed</small><b class="green" id="allowed">0</b></div>
+        <div class="stat"><small>Denied</small><b id="denied">0</b></div>
+        <div class="stat"><small>Fallbacks</small><b class="amber" id="fallbacks">0</b></div>
+        <div class="stat"><small>Latest latency</small><b id="latency">—</b></div>
+      </div>
+    </section>
+
+    <aside class="panel">
+      <div class="panel-head"><h2>Policy as code</h2><span class="tag">agent-policy.yaml</span></div>
+      <div class="policy-body">
+        <div class="yaml">
+          <span class="key">agent_id:</span> <span class="val" id="yamlAgent">—</span><br>
+          <span class="key">spend_cap_usd:</span> <span class="val" id="yamlCap">—</span><br>
+          <span class="key">primary_model:</span> <span class="val" id="yamlPrimary">—</span><br>
+          <span class="key">fallback_model:</span> <span class="val" id="yamlFallback">—</span>
+        </div>
+        <div class="spend">
+          <div class="spend-row"><div><b id="spend">$0.00</b> <span id="cap">/ $0.00</span></div><span id="percent">0% used</span></div>
+          <div class="bar"><div class="fill" id="fill"></div></div>
+          <div class="spend-foot"><span>REDIS METER (SIMULATED)</span><span id="remaining">$0.00 remaining</span></div>
+        </div>
+      </div>
+      <div class="controls">
+        <button class="primary" id="sendBtn">▶ SEND GOVERNED REQUEST</button>
+        <div class="button-row">
+          <button id="burstBtn">⚡ BURST × 6</button>
+          <button class="danger" id="failBtn">⊘ BREAK PRIMARY</button>
+        </div>
+        <div class="button-row">
+          <button id="capBtn">▰ CAP AT NEXT CALL</button>
+          <button id="resetBtn">↻ RESET METER</button>
+        </div>
+        <div class="control-row">
+          <label><span>MODEL LATENCY</span><span id="latencyLabel">420 ms</span></label>
+          <input type="range" id="latencySlider" min="100" max="1200" step="20" value="420">
+        </div>
+      </div>
+    </aside>
+
+    <section class="panel audit">
+      <div class="panel-head"><h2>Immutable audit stream</h2><span class="tag">STRUCTURED JSON · STDOUT</span></div>
+      <div class="audit-wrap">
+        <table><thead><tr><th>TIME</th><th>DECISION</th><th>ROUTE / MODEL</th><th>COST</th><th>LATENCY</th><th>AUDIT MESSAGE</th></tr></thead><tbody id="auditBody"></tbody></table>
+      </div>
+    </section>
+  </div>
+</main>
+<div class="toast" id="toast"></div>
+<script>
+  let current = null, newestId = 0;
+  const $ = id => document.getElementById(id);
+  const money = n => '$' + Number(n).toFixed(3);
+
+  // Browser-local port of main.go. State is intentionally ephemeral, just like
+  // restarting the original simulator process.
+  const policyDefaults = {
+    agent_id: 'support-copilot-prod',
+    spend_cap_usd: 1.00,
+    primary_model: 'anthropic.claude-3-5-sonnet',
+    fallback_model: 'amazon.nova-lite'
+  };
+  const state = {
+    policy: {...policyDefaults}, spend: .273, primary_down: false,
+    base_latency_ms: 420, in_flight: 0, allowed: 4, denied: 0,
+    fallbacks: 1, events: [], next_id: 4
+  };
+
+  function clock(date = new Date()) {
+    return [date.getHours(), date.getMinutes(), date.getSeconds()]
+      .map(n => String(n).padStart(2, '0')).join(':');
+  }
+
+  function seedDemo() {
+    const now = Date.now(), p = state.policy;
+    state.events = [
+      {id:4,time:clock(new Date(now-7000)),agent_id:p.agent_id,model:p.primary_model,cost:.086,latency_ms:465,outcome:'allowed',route:'primary',message:'Response drafted'},
+      {id:3,time:clock(new Date(now-18000)),agent_id:p.agent_id,model:p.fallback_model,cost:.031,latency_ms:812,outcome:'allowed',route:'fallback',message:'Primary timed out → recovered'},
+      {id:2,time:clock(new Date(now-31000)),agent_id:p.agent_id,model:p.primary_model,cost:.074,latency_ms:401,outcome:'allowed',route:'primary',message:'Ticket classified'},
+      {id:1,time:clock(new Date(now-42000)),agent_id:p.agent_id,model:p.primary_model,cost:.082,latency_ms:438,outcome:'allowed',route:'primary',message:'Customer summary generated'}
+    ];
+  }
+
+  const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+  const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
+  const snapshot = () => ({
+    policy: {...state.policy}, spend: state.spend,
+    primary_down: state.primary_down, base_latency_ms: state.base_latency_ms,
+    in_flight: state.in_flight, allowed: state.allowed, denied: state.denied,
+    fallbacks: state.fallbacks, events: state.events.map(e => ({...e}))
+  });
+  function publish() { render(snapshot()); }
+
+  function newEvent(model, cost, latency, outcome, route, message) {
+    const event = {id:++state.next_id,time:clock(),agent_id:state.policy.agent_id,
+      model,cost,latency_ms:latency,outcome,route,message};
+    state.events.unshift(event);
+    if (state.events.length > 24) state.events.length = 24;
+    return event;
+  }
+
+  function configure(req) {
+    if (Object.prototype.hasOwnProperty.call(req, 'primary_down')) state.primary_down = !!req.primary_down;
+    if (Object.prototype.hasOwnProperty.call(req, 'base_latency_ms')) state.base_latency_ms = clamp(req.base_latency_ms, 100, 1500);
+    if (Object.prototype.hasOwnProperty.call(req, 'spend_cap_usd')) state.policy.spend_cap_usd = clamp(req.spend_cap_usd, .05, 5);
+    if (req.reset) {
+      state.spend = 0; state.allowed = 0; state.denied = 0; state.fallbacks = 0;
+      state.events = [];
+    }
+    publish();
+    return snapshot();
+  }
+
+  async function governedRequest() {
+    // The Go gateway reserves no budget for concurrent calls; preserve that
+    // pre-flight behavior so bursts behave identically.
+    if (state.spend + .095 > state.policy.spend_cap_usd) {
+      state.denied++;
+      const event = newEvent('policy-engine', 0, 2, 'denied', 'blocked', '402 spend cap exceeded');
+      publish();
+      return {ok:false,event};
+    }
+    state.in_flight++;
+    const primaryDown = state.primary_down;
+    const latency = state.base_latency_ms;
+    publish();
+
+    const started = performance.now();
+    const jitter = Math.floor(Math.random() * 140) - 30;
+    await sleep(Math.max(80, latency + jitter));
+
+    let model = state.policy.primary_model, route = 'primary';
+    let message = 'Primary model completed', cost = .07 + Math.random() * .025;
+    if (primaryDown) {
+      publish();
+      await sleep(Math.max(100, Math.trunc(latency / 2)));
+      model = state.policy.fallback_model; route = 'fallback';
+      message = 'Primary timeout → fallback recovered';
+      cost = .025 + Math.random() * .015;
+      state.fallbacks++;
+    }
+    state.in_flight--;
+    state.spend += cost;
+    state.allowed++;
+    const event = newEvent(model, cost, Math.trunc(performance.now() - started), 'allowed', route, message);
+    publish();
+    return {ok:true,event};
+  }
+
+  function render(s) {
+    current = s;
+    const p = s.policy, pct = Math.min(100, s.spend / p.spend_cap_usd * 100);
+    $('agentTop').textContent = p.agent_id; $('yamlAgent').textContent = p.agent_id;
+    $('yamlCap').textContent = '$' + p.spend_cap_usd.toFixed(2);
+    $('yamlPrimary').textContent = p.primary_model; $('yamlFallback').textContent = p.fallback_model;
+    $('spend').textContent = money(s.spend); $('cap').textContent = '/ $' + p.spend_cap_usd.toFixed(2);
+    $('percent').textContent = Math.round(pct) + '% used'; $('remaining').textContent = money(Math.max(0,p.spend_cap_usd-s.spend)) + ' remaining';
+    $('fill').style.width = pct + '%'; $('fill').classList.toggle('danger', pct > 88);
+    $('allowed').textContent = s.allowed; $('denied').textContent = s.denied; $('fallbacks').textContent = s.fallbacks;
+    $('latency').textContent = s.events.length ? s.events[0].latency_ms + 'ms' : '—';
+    $('flow').classList.toggle('running', s.in_flight > 0); $('gatewayNode').classList.toggle('active', s.in_flight > 0);
+    $('agentNode').classList.toggle('active', s.in_flight > 0); $('flowStatus').textContent = s.in_flight ? 'PROCESSING × '+s.in_flight : 'IDLE';
+    $('primaryNode').classList.toggle('failed', s.primary_down); $('primaryNode').classList.toggle('active', s.in_flight > 0 && !s.primary_down);
+    $('fallbackNode').classList.toggle('active', s.in_flight > 0 && s.primary_down);
+    $('failBtn').textContent = s.primary_down ? '✓ RESTORE PRIMARY' : '⊘ BREAK PRIMARY';
+    $('failBtn').classList.toggle('danger', !s.primary_down);
+    $('routeNote').innerHTML = s.primary_down ? 'Primary health check: <b style="color:var(--red)">FAILED</b> · routing traffic to fallback' : 'Routing policy: <b>primary preferred</b> · automatic failover enabled';
+    $('queueText').textContent = s.in_flight + (s.in_flight===1?' request':' requests') + ' in flight';
+    $('queue').innerHTML = Array.from({length:8},(_,i)=>`<i class="slot ${i<s.in_flight?'on':''}"></i>`).join('');
+    renderAudit(s.events);
+  }
+
+  function renderAudit(events) {
+    $('auditBody').innerHTML = events.map((e,i) => {
+      const decision = e.outcome === 'denied' ? '<span class="denied">● DENIED 402</span>' : '<span class="money">● ALLOWED</span>';
+      return `<tr class="${e.id>newestId?'new-row':''}"><td>${e.time}</td><td>${decision}</td><td><span class="pill ${e.route}">${e.route.toUpperCase()}</span> &nbsp;${shortModel(e.model)}</td><td>${e.cost ? money(e.cost) : '—'}</td><td>${e.latency_ms}ms</td><td>${e.message}</td></tr>`;
+    }).join('');
+    if(events.length) newestId = Math.max(newestId, ...events.map(e=>e.id));
+  }
+  function shortModel(m){ return m==='policy-engine' ? 'policy-engine' : m.split('.').slice(-1)[0]; }
+  async function config(body){ return configure(body); }
+  async function send() {
+    const result = await governedRequest(), e = result.event;
+    toast(result.ok ? (e.route==='fallback'?'Fallback recovered the request':'Request allowed by policy') : 'Spend cap enforced — request blocked', !result.ok);
+  }
+  function toast(text,bad=false){ const el=$('toast');el.textContent=text;el.className='toast show'+(bad?' bad':'');clearTimeout(toast.t);toast.t=setTimeout(()=>el.className='toast',2400); }
+
+  $('sendBtn').onclick = send;
+  $('burstBtn').onclick = () => { toast('Six requests entered the gateway queue'); for(let i=0;i<6;i++) setTimeout(send,i*90); };
+  $('failBtn').onclick = () => { const broken=!current.primary_down; config({primary_down:broken}); toast(broken?'Primary model failure injected':'Primary model restored',broken); };
+  $('resetBtn').onclick = () => { config({reset:true}); newestId=0; toast('Spend meter and audit stream reset'); };
+  $('capBtn').onclick = () => { const cap=Math.max(.25,current.spend+.085); config({spend_cap_usd:cap}); toast('Cap lowered — the next request will be denied',true); };
+  $('latencySlider').oninput = e => { $('latencyLabel').textContent=e.target.value+' ms'; config({base_latency_ms:Number(e.target.value)}); };
+
+  seedDemo();
+  publish();
+</script>
+</body>
+</html>

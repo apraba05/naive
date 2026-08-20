@@ -1,0 +1,35 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: naive-gateway }
+  template:
+    metadata:
+      labels: { app: naive-gateway }
+    spec:
+      containers:
+        - name: gateway
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - { containerPort: 8000 }
+          env:
+            - { name: PORT, value: "8000" }
+          volumeMounts:
+            - { name: policy, mountPath: /app/agent-policy.yaml, subPath: agent-policy.yaml }
+      volumes:
+        - name: policy
+          configMap: { name: "{{ .Release.Name }}-policy" }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Release.Name }}
+spec:
+  selector: { app: naive-gateway }
+  ports:
+    - port: {{ .Values.service.port }}
+      targetPort: 8000

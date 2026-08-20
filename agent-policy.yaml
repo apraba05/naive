@@ -1,0 +1,5 @@
+# This is the entire agent governance contract.
+agent_id: support-copilot-prod
+spend_cap_usd: 1.00
+primary_model: anthropic.claude-3-5-sonnet
+fallback_model: amazon.nova-lite
